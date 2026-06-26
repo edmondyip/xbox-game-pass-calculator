@@ -17,11 +17,14 @@ type CompareItem = {
   productId: ProductId;
   months: number;
   price: string;
+  quantity: number;
 };
 
 type Result = CompareItem & {
   product: Product;
   priceNumber: number;
+  totalPrice: number;
+  totalMonths: number;
   ultimateDays: number;
   ultimateMonths: number;
   avgMonthlyCost: number;
@@ -65,14 +68,14 @@ const PRODUCTS: Product[] = [
 const productById = Object.fromEntries(PRODUCTS.map((product) => [product.id, product])) as Record<ProductId, Product>;
 
 const defaultItems: CompareItem[] = [
-  { id: crypto.randomUUID(), productId: 'essential', months: 12, price: '39.99' },
-  { id: crypto.randomUUID(), productId: 'ea', months: 12, price: '19.99' },
-  { id: crypto.randomUUID(), productId: 'premium', months: 12, price: '79.99' },
+  { id: crypto.randomUUID(), productId: 'essential', months: 12, price: '59.99', quantity: 3 },
+  { id: crypto.randomUUID(), productId: 'ea', months: 12, price: '29.99', quantity: 3 },
+  { id: crypto.randomUUID(), productId: 'premium', months: 12, price: '119.99', quantity: 3 },
 ];
 
 function formatMoney(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  return `£${value.toFixed(2)}`;
+  return `$${value.toFixed(2)}`;
 }
 
 function formatSaving(value: number): string {
@@ -92,11 +95,12 @@ function createItem(): CompareItem {
     productId: 'essential',
     months: 12,
     price: '',
+    quantity: 1,
   };
 }
 
 function App() {
-  const [ultimateMonthlyPrice, setUltimateMonthlyPrice] = useState('14.99');
+  const [ultimateMonthlyPrice, setUltimateMonthlyPrice] = useState('22.99');
   const [items, setItems] = useState<CompareItem[]>(defaultItems);
 
   const ultimatePriceNumber = Number.parseFloat(ultimateMonthlyPrice);
@@ -106,16 +110,21 @@ function App() {
       .map((item) => {
         const product = productById[item.productId];
         const priceNumber = Number.parseFloat(item.price);
-        const inputDays = item.months * DAYS_PER_MONTH;
+        const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+        const totalMonths = item.months * quantity;
+        const totalPrice = priceNumber * quantity;
+        const inputDays = totalMonths * DAYS_PER_MONTH;
         const ultimateDays = Math.ceil(inputDays * product.conversion);
         const ultimateMonths = ultimateDays / DAYS_PER_MONTH;
-        const avgMonthlyCost = priceNumber / ultimateMonths;
+        const avgMonthlyCost = totalPrice / ultimateMonths;
         const saving = 1 - avgMonthlyCost / ultimatePriceNumber;
 
         return {
           ...item,
           product,
           priceNumber,
+          totalPrice,
+          totalMonths,
           ultimateDays,
           ultimateMonths,
           avgMonthlyCost,
@@ -170,7 +179,7 @@ function App() {
         <label>
           <span>Direct Ultimate monthly price</span>
           <div className="input-with-prefix">
-            <span>£</span>
+            <span>$</span>
             <input
               inputMode="decimal"
               value={ultimateMonthlyPrice}
@@ -227,9 +236,9 @@ function App() {
                 </label>
 
                 <label>
-                  <span>Price</span>
+                  <span>Price each</span>
                   <div className="input-with-prefix">
-                    <span>£</span>
+                    <span>$</span>
                     <input
                       inputMode="decimal"
                       value={item.price}
@@ -238,6 +247,19 @@ function App() {
                       aria-label="Card price"
                     />
                   </div>
+                </label>
+
+                <label>
+                  <span>Quantity</span>
+                  <input
+                    inputMode="numeric"
+                    min="1"
+                    step="1"
+                    type="number"
+                    value={item.quantity}
+                    onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })}
+                    aria-label="Card quantity"
+                  />
                 </label>
 
                 <button className="button ghost" type="button" onClick={() => removeItem(item.id)} disabled={items.length === 1}>
@@ -265,7 +287,7 @@ function App() {
                 <div className="result-main">
                   <h3>{result.product.shortName}</h3>
                   <p>
-                    {result.months} month{result.months > 1 ? 's' : ''} card · {formatMoney(result.priceNumber)}
+                    {result.quantity} × {result.months} month{result.months > 1 ? 's' : ''} card · {formatMoney(result.priceNumber)} each · {formatMoney(result.totalPrice)} total
                   </p>
                 </div>
                 <div className="metric">
@@ -290,7 +312,7 @@ function App() {
       </section>
 
       <footer>
-        Conversion is estimated using the selected product duration, official conversion percentage, and rounded-up converted days.
+        This calculator was updated in June 2026. All conversions are estimates and the official Microsoft calculation should always take precedence.
       </footer>
     </main>
   );
