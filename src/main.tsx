@@ -1,0 +1,299 @@
+import React, { useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles.css';
+
+type ProductId = 'essential' | 'premium' | 'pc' | 'ea';
+
+type Product = {
+  id: ProductId;
+  name: string;
+  shortName: string;
+  conversion: number;
+  durations: number[];
+};
+
+type CompareItem = {
+  id: string;
+  productId: ProductId;
+  months: number;
+  price: string;
+};
+
+type Result = CompareItem & {
+  product: Product;
+  priceNumber: number;
+  ultimateDays: number;
+  ultimateMonths: number;
+  avgMonthlyCost: number;
+  saving: number;
+  valueLabel: 'Great value' | 'Good value' | 'Poor value';
+};
+
+const DAYS_PER_MONTH = 365 / 12;
+
+const PRODUCTS: Product[] = [
+  {
+    id: 'essential',
+    name: 'Xbox Game Pass Essential (Core)',
+    shortName: 'Essential / Core',
+    conversion: 0.4,
+    durations: [1, 3, 6, 12, 24],
+  },
+  {
+    id: 'premium',
+    name: 'Xbox Game Pass Premium (Standard)',
+    shortName: 'Premium / Standard',
+    conversion: 0.55,
+    durations: [1, 3, 6, 12],
+  },
+  {
+    id: 'pc',
+    name: 'PC Game Pass',
+    shortName: 'PC Game Pass',
+    conversion: 0.65,
+    durations: [1, 3, 6, 12],
+  },
+  {
+    id: 'ea',
+    name: 'EA Play',
+    shortName: 'EA Play',
+    conversion: 0.2,
+    durations: [1, 12],
+  },
+];
+
+const productById = Object.fromEntries(PRODUCTS.map((product) => [product.id, product])) as Record<ProductId, Product>;
+
+const defaultItems: CompareItem[] = [
+  { id: crypto.randomUUID(), productId: 'essential', months: 12, price: '39.99' },
+  { id: crypto.randomUUID(), productId: 'ea', months: 12, price: '19.99' },
+  { id: crypto.randomUUID(), productId: 'premium', months: 12, price: '79.99' },
+];
+
+function formatMoney(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  return `£${value.toFixed(2)}`;
+}
+
+function formatSaving(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  return `${Math.round(value * 100)}%`;
+}
+
+function getValueLabel(saving: number): Result['valueLabel'] {
+  if (saving >= 0.5) return 'Great value';
+  if (saving >= 0.2) return 'Good value';
+  return 'Poor value';
+}
+
+function createItem(): CompareItem {
+  return {
+    id: crypto.randomUUID(),
+    productId: 'essential',
+    months: 12,
+    price: '',
+  };
+}
+
+function App() {
+  const [ultimateMonthlyPrice, setUltimateMonthlyPrice] = useState('14.99');
+  const [items, setItems] = useState<CompareItem[]>(defaultItems);
+
+  const ultimatePriceNumber = Number.parseFloat(ultimateMonthlyPrice);
+
+  const results = useMemo<Result[]>(() => {
+    return items
+      .map((item) => {
+        const product = productById[item.productId];
+        const priceNumber = Number.parseFloat(item.price);
+        const inputDays = item.months * DAYS_PER_MONTH;
+        const ultimateDays = Math.ceil(inputDays * product.conversion);
+        const ultimateMonths = ultimateDays / DAYS_PER_MONTH;
+        const avgMonthlyCost = priceNumber / ultimateMonths;
+        const saving = 1 - avgMonthlyCost / ultimatePriceNumber;
+
+        return {
+          ...item,
+          product,
+          priceNumber,
+          ultimateDays,
+          ultimateMonths,
+          avgMonthlyCost,
+          saving,
+          valueLabel: getValueLabel(saving),
+        };
+      })
+      .filter((result) => Number.isFinite(result.priceNumber) && result.priceNumber > 0 && result.ultimateMonths > 0)
+      .sort((a, b) => a.avgMonthlyCost - b.avgMonthlyCost);
+  }, [items, ultimatePriceNumber]);
+
+  function updateItem(id: string, patch: Partial<CompareItem>) {
+    setItems((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
+
+        const next = { ...item, ...patch };
+        const product = productById[next.productId];
+
+        if (!product.durations.includes(next.months)) {
+          next.months = product.durations.includes(12) ? 12 : product.durations[0];
+        }
+
+        return next;
+      }),
+    );
+  }
+
+  function removeItem(id: string) {
+    setItems((current) => current.filter((item) => item.id !== id));
+  }
+
+  return (
+    <main className="page-shell">
+      <section className="hero">
+        <p className="eyebrow">Value comparison tool</p>
+        <h1>Xbox Game Pass Ultimate Calculator</h1>
+        <p className="hero-copy">
+          Compare prepaid cards and find the effective monthly cost after conversion to Game Pass Ultimate.
+        </p>
+      </section>
+
+      <section className="notice" aria-label="Important notice">
+        <strong>For new or expired subscriptions only.</strong>
+        <span>
+          This calculator is for accounts without an active Xbox Game Pass subscription. If you already have Game Pass,
+          Microsoft may use different conversion rules. For the most accurate result, wait until your current subscription expires.
+        </span>
+      </section>
+
+      <section className="panel settings-panel">
+        <label>
+          <span>Direct Ultimate monthly price</span>
+          <div className="input-with-prefix">
+            <span>£</span>
+            <input
+              inputMode="decimal"
+              value={ultimateMonthlyPrice}
+              onChange={(event) => setUltimateMonthlyPrice(event.target.value)}
+              aria-label="Direct Ultimate monthly price"
+            />
+          </div>
+        </label>
+      </section>
+
+      <section className="panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Compare</p>
+            <h2>Prepaid cards</h2>
+          </div>
+          <button className="button primary" type="button" onClick={() => setItems((current) => [...current, createItem()])}>
+            + Add item
+          </button>
+        </div>
+
+        <div className="item-list">
+          {items.map((item) => {
+            const product = productById[item.productId];
+
+            return (
+              <article className="item-card" key={item.id}>
+                <label>
+                  <span>Product</span>
+                  <select
+                    value={item.productId}
+                    onChange={(event) => updateItem(item.id, { productId: event.target.value as ProductId })}
+                  >
+                    {PRODUCTS.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  <span>Duration</span>
+                  <select
+                    value={item.months}
+                    onChange={(event) => updateItem(item.id, { months: Number(event.target.value) })}
+                  >
+                    {product.durations.map((duration) => (
+                      <option key={duration} value={duration}>
+                        {duration} month{duration > 1 ? 's' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  <span>Price</span>
+                  <div className="input-with-prefix">
+                    <span>£</span>
+                    <input
+                      inputMode="decimal"
+                      value={item.price}
+                      onChange={(event) => updateItem(item.id, { price: event.target.value })}
+                      placeholder="0.00"
+                      aria-label="Card price"
+                    />
+                  </div>
+                </label>
+
+                <button className="button ghost" type="button" onClick={() => removeItem(item.id)} disabled={items.length === 1}>
+                  Remove
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="panel results-panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Results</p>
+            <h2>Best value first</h2>
+          </div>
+        </div>
+
+        {results.length > 0 ? (
+          <div className="results-list">
+            {results.map((result, index) => (
+              <article className="result-card" key={result.id}>
+                <div className="rank">#{index + 1}</div>
+                <div className="result-main">
+                  <h3>{result.product.shortName}</h3>
+                  <p>
+                    {result.months} month{result.months > 1 ? 's' : ''} card · {formatMoney(result.priceNumber)}
+                  </p>
+                </div>
+                <div className="metric">
+                  <span>Ultimate</span>
+                  <strong>{result.ultimateMonths.toFixed(1)} mo</strong>
+                  <small>{result.ultimateDays} days</small>
+                </div>
+                <div className="metric highlight">
+                  <span>Effective cost</span>
+                  <strong>{formatMoney(result.avgMonthlyCost)}/mo</strong>
+                </div>
+                <div className={`badge ${result.valueLabel.toLowerCase().replace(' ', '-')}`}>
+                  {result.valueLabel}
+                  <small>{formatSaving(result.saving)} vs direct</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-state">Enter at least one card price to see the comparison.</p>
+        )}
+      </section>
+
+      <footer>
+        Conversion is estimated using the selected product duration, official conversion percentage, and rounded-up converted days.
+      </footer>
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<App />);
