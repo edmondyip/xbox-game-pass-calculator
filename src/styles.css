@@ -216,7 +216,7 @@ select:focus {
 
 .result-card {
   display: grid;
-  grid-template-columns: 54px minmax(190px, 1.2fr) minmax(120px, 0.7fr) minmax(150px, 0.8fr) minmax(140px, 0.7fr);
+  grid-template-columns: minmax(150px, 1.1fr) minmax(150px, 1fr) minmax(130px, 0.8fr) minmax(170px, 1fr) minmax(150px, 0.9fr) minmax(145px, 0.9fr);
   gap: 16px;
   align-items: center;
   padding: 18px;
@@ -230,18 +230,7 @@ select:focus {
     #ffffff;
 }
 
-.rank {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 2px solid #11140f;
-  background: #11140f;
-  color: #ffffff;
-  font-weight: 900;
-}
-
-.result-main p,
+.result-main span,
 .metric span,
 .metric small,
 .badge small,
@@ -255,6 +244,7 @@ footer {
   gap: 3px;
 }
 
+.result-main span,
 .metric span,
 .badge small {
   font-size: 0.78rem;
@@ -288,8 +278,8 @@ footer {
   background: #fff3c4;
 }
 
-.badge.poor-value {
-  background: #ffd8d8;
+.badge.fair-value {
+  background: #e6e8e2;
 }
 
 .empty-state {
@@ -302,6 +292,10 @@ footer {
   padding: 26px 0 0;
   font-size: 0.9rem;
   line-height: 1.5;
+}
+
+footer p + p {
+  margin-top: 4px;
 }
 
 @media (max-width: 820px) {
@@ -333,9 +327,4 @@ footer {
     width: 100%;
   }
 
-  .rank {
-    width: auto;
-    height: auto;
-    padding: 8px;
-  }
 }

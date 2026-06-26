@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 
-type ProductId = 'essential' | 'premium' | 'pc' | 'ea';
+type ProductId = 'essential' | 'premium' | 'pc' | 'console' | 'ea';
 
 type Product = {
   id: ProductId;
   name: string;
   shortName: string;
-  conversion: number;
+  conversionRate: number;
   durations: number[];
 };
 
@@ -29,38 +29,45 @@ type Result = CompareItem & {
   ultimateMonths: number;
   avgMonthlyCost: number;
   saving: number;
-  valueLabel: 'Great value' | 'Good value' | 'Poor value';
+  valueLabel: 'Great Value' | 'Good Value' | 'Fair Value';
 };
 
-const DAYS_PER_MONTH = 365 / 12;
+const DAYS_PER_MONTH = 30;
 
 const PRODUCTS: Product[] = [
   {
     id: 'essential',
-    name: 'Xbox Game Pass Essential (Core)',
-    shortName: 'Essential / Core',
-    conversion: 0.4,
-    durations: [1, 3, 6, 12, 24],
+    name: 'Xbox Game Pass Essential',
+    shortName: 'Essential',
+    conversionRate: 0.45,
+    durations: [1, 3, 6, 12],
   },
   {
     id: 'premium',
-    name: 'Xbox Game Pass Premium (Standard)',
-    shortName: 'Premium / Standard',
-    conversion: 0.55,
+    name: 'Xbox Game Pass Premium',
+    shortName: 'Premium',
+    conversionRate: 0.65,
     durations: [1, 3, 6, 12],
   },
   {
     id: 'pc',
     name: 'PC Game Pass',
     shortName: 'PC Game Pass',
-    conversion: 0.65,
+    conversionRate: 0.6,
+    durations: [1, 3, 6, 12],
+  },
+  {
+    id: 'console',
+    name: 'Game Pass for Console',
+    shortName: 'Console',
+    conversionRate: 0.5,
     durations: [1, 3, 6, 12],
   },
   {
     id: 'ea',
     name: 'EA Play',
     shortName: 'EA Play',
-    conversion: 0.2,
+    conversionRate: 0.25,
     durations: [1, 12],
   },
 ];
@@ -84,9 +91,15 @@ function formatSaving(value: number): string {
 }
 
 function getValueLabel(saving: number): Result['valueLabel'] {
-  if (saving >= 0.5) return 'Great value';
-  if (saving >= 0.2) return 'Good value';
-  return 'Poor value';
+  if (saving >= 0.5) return 'Great Value';
+  if (saving >= 0.2) return 'Good Value';
+  return 'Fair Value';
+}
+
+function nonNegativeInput(value: string): string {
+  if (value === '') return '';
+  const number = Number(value);
+  return Number.isFinite(number) ? String(Math.max(0, number)) : value;
 }
 
 function createItem(): CompareItem {
@@ -113,8 +126,8 @@ function App() {
         const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
         const totalMonths = item.months * quantity;
         const totalPrice = priceNumber * quantity;
-        const inputDays = totalMonths * DAYS_PER_MONTH;
-        const ultimateDays = Math.ceil(inputDays * product.conversion);
+        const days = item.months * quantity * DAYS_PER_MONTH;
+        const ultimateDays = Math.ceil(days * product.conversionRate);
         const ultimateMonths = ultimateDays / DAYS_PER_MONTH;
         const avgMonthlyCost = totalPrice / ultimateMonths;
         const saving = 1 - avgMonthlyCost / ultimatePriceNumber;
@@ -170,8 +183,10 @@ function App() {
       <section className="notice" aria-label="Important notice">
         <strong>For new or expired subscriptions only.</strong>
         <span>
-          This calculator is for accounts without an active Xbox Game Pass subscription. If you already have Game Pass,
-          Microsoft may use different conversion rules. For the most accurate result, wait until your current subscription expires.
+          This calculator is intended for accounts without an active Xbox Game Pass subscription.
+        </span>
+        <span>
+          If you already have an active subscription, Microsoft may apply different conversion rules.
         </span>
       </section>
 
@@ -182,8 +197,11 @@ function App() {
             <span>$</span>
             <input
               inputMode="decimal"
+              min="0"
+              step="0.01"
+              type="number"
               value={ultimateMonthlyPrice}
-              onChange={(event) => setUltimateMonthlyPrice(event.target.value)}
+              onChange={(event) => setUltimateMonthlyPrice(nonNegativeInput(event.target.value))}
               aria-label="Direct Ultimate monthly price"
             />
           </div>
@@ -241,8 +259,11 @@ function App() {
                     <span>$</span>
                     <input
                       inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      type="number"
                       value={item.price}
-                      onChange={(event) => updateItem(item.id, { price: event.target.value })}
+                      onChange={(event) => updateItem(item.id, { price: nonNegativeInput(event.target.value) })}
                       placeholder="0.00"
                       aria-label="Card price"
                     />
@@ -281,27 +302,36 @@ function App() {
 
         {results.length > 0 ? (
           <div className="results-list">
-            {results.map((result, index) => (
+            {results.map((result) => (
               <article className="result-card" key={result.id}>
-                <div className="rank">#{index + 1}</div>
                 <div className="result-main">
+                  <span>Product</span>
                   <h3>{result.product.shortName}</h3>
-                  <p>
-                    {result.quantity} × {result.months} month{result.months > 1 ? 's' : ''} card · {formatMoney(result.priceNumber)} each · {formatMoney(result.totalPrice)} total
-                  </p>
                 </div>
                 <div className="metric">
-                  <span>Ultimate</span>
+                  <span>Duration × Quantity</span>
+                  <strong>
+                    {result.months} mo × {result.quantity}
+                  </strong>
+                  <small>{result.totalMonths} months before conversion</small>
+                </div>
+                <div className="metric">
+                  <span>Total Cost</span>
+                  <strong>{formatMoney(result.totalPrice)}</strong>
+                  <small>{formatMoney(result.priceNumber)} each</small>
+                </div>
+                <div className="metric">
+                  <span>Converted Ultimate Months</span>
                   <strong>{result.ultimateMonths.toFixed(1)} mo</strong>
                   <small>{result.ultimateDays} days</small>
                 </div>
                 <div className="metric highlight">
-                  <span>Effective cost</span>
+                  <span>Average Monthly Cost</span>
                   <strong>{formatMoney(result.avgMonthlyCost)}/mo</strong>
                 </div>
                 <div className={`badge ${result.valueLabel.toLowerCase().replace(' ', '-')}`}>
                   {result.valueLabel}
-                  <small>{formatSaving(result.saving)} vs direct</small>
+                  <small>{formatSaving(result.saving)} savings vs direct Ultimate</small>
                 </div>
               </article>
             ))}
@@ -312,7 +342,11 @@ function App() {
       </section>
 
       <footer>
-        This calculator was updated in June 2026. All conversions are estimates and the official Microsoft calculation should always take precedence.
+        <p>Last updated: June 2026.</p>
+        <p>Calculations are based on Microsoft’s published Xbox Game Pass conversion percentages.</p>
+        <p>
+          Actual conversion is determined by Microsoft at the time of redemption and may change without notice.
+        </p>
       </footer>
     </main>
   );
